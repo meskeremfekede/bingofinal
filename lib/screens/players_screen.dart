@@ -1,15 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:mygame/models/player.dart';
+import 'package:mygame/utils/safe_player_data.dart';
 import 'package:mygame/services/firebase_service.dart';
 import 'package:intl/intl.dart';
-
-class PlayerData {
-  final List<Player> players;
-  final double totalBalance;
-
-  PlayerData({required this.players, required this.totalBalance});
-}
 
 class PlayersScreen extends StatefulWidget {
   const PlayersScreen({super.key});
@@ -22,21 +16,11 @@ class _PlayersScreenState extends State<PlayersScreen> {
   final FirebaseService _firebaseService = FirebaseService();
   String _searchQuery = '';
 
-  Stream<PlayerData> _getPlayersStream() {
+  Stream<SafePlayerData> _getPlayersStream() {
     return FirebaseFirestore.instance
         .collection('players')
         .snapshots()
-        .map((snapshot) {
-          debugPrint('📋 PLAYERS STREAM: Received ${snapshot.docs.length} documents from Firestore');
-          var players = snapshot.docs.map((doc) => Player.fromFirestore(doc)).toList();
-          
-          // Don't filter here - let the widget handle filtering
-          players.sort((a, b) => (a.name.isEmpty ? '' : a.name.toLowerCase()).compareTo(b.name.isEmpty ? '' : b.name.toLowerCase()));
-          final totalBalance = players.fold(0.0, (sum, player) => sum + player.balance);
-          debugPrint('💰 PLAYERS STREAM: Total balance: $totalBalance');
-          
-          return PlayerData(players: players, totalBalance: totalBalance);
-        });
+        .map((snapshot) => SafePlayerData.fromSnapshot(snapshot));
   }
 
   // UPDATED: More robust history view with clear empty states
@@ -207,23 +191,36 @@ class _PlayersScreenState extends State<PlayersScreen> {
             ),
             const SizedBox(height: 20),
             Expanded(
-              child: StreamBuilder<PlayerData>(
+              child: StreamBuilder<SafePlayerData>(
                 stream: _getPlayersStream(),
                 builder: (context, snapshot) {
                   if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Colors.purpleAccent));
-                  final allPlayers = snapshot.data!.players;
                   
-                  // Apply search filter here
-                  List<Player> filteredPlayers = allPlayers;
-                  if (_searchQuery.isNotEmpty) {
-                    final queryLower = _searchQuery.toLowerCase();
-                    filteredPlayers = allPlayers.where((player) {
-                      return (player.name.isNotEmpty && player.name.toLowerCase().contains(queryLower)) || 
-                             (player.phoneNumber.isNotEmpty && player.phoneNumber.contains(queryLower));
-                    }).toList();
+                  final safeData = snapshot.data!;
+                  
+                  // Handle critical errors
+                  if (safeData.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, color: Colors.red, size: 64),
+                          const SizedBox(height: 16),
+                          const Text('Database Error', style: TextStyle(color: Colors.white24, fontSize: 16)),
+                          Text(safeData.errorMessage ?? 'Unknown error', style: const TextStyle(color: Colors.white10, fontSize: 12)),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => setState(() {}), // Refresh
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    );
                   }
                   
-                  debugPrint('🔍 PLAYERS SCREEN: Total players: ${allPlayers.length}, Filtered: ${filteredPlayers.length}');
+                  // Use safe filtering
+                  final filteredPlayers = safeData.filterPlayers(_searchQuery);
+                  debugPrint('🔍 PLAYERS SCREEN: Total: ${safeData.players.length}, Filtered: ${filteredPlayers.length}');
                   
                   if (filteredPlayers.isEmpty) {
                     return Center(
@@ -255,23 +252,23 @@ class _PlayersScreenState extends State<PlayersScreen> {
                   return ListView.builder(
                     itemCount: filteredPlayers.length,
                     itemBuilder: (context, index) {
-                      final p = filteredPlayers[index];
+                      final player = filteredPlayers[index];
                       return Card(
                         color: const Color(0xFF1C1C3A),
                         margin: const EdgeInsets.only(bottom: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
                         child: ListTile(
-                          onTap: () => _showPlayerHistory(p),
+                          onTap: () => _showPlayerHistory(player),
                           leading: CircleAvatar(
                             backgroundColor: Colors.purpleAccent.withOpacity(0.2), 
-                            child: Text(p.name.isNotEmpty ? p.name.substring(0, 1).toUpperCase() : '?', style: const TextStyle(color: Colors.purpleAccent, fontWeight: FontWeight.bold))
+                            child: Text(safeData.getInitial(player), style: const TextStyle(color: Colors.purpleAccent, fontWeight: FontWeight.bold))
                           ),
-                          title: Text(p.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                          subtitle: Text('${p.balance.toStringAsFixed(2)} ETB', style: const TextStyle(color: Colors.greenAccent, fontSize: 13, fontWeight: FontWeight.w500)),
+                          title: Text(safeData.getDisplayName(player), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                          subtitle: Text(safeData.getBalanceText(player), style: const TextStyle(color: Colors.greenAccent, fontSize: 13, fontWeight: FontWeight.w500)),
                           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            IconButton(icon: const Icon(Icons.add_circle_outline, color: Colors.green, size: 28), onPressed: () => _showAddCashDialog(p)),
+                            IconButton(icon: const Icon(Icons.add_circle_outline, color: Colors.green, size: 28), onPressed: () => _showAddCashDialog(player)),
                             const SizedBox(width: 4),
-                            IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.orange, size: 28), onPressed: () => _showDeductCashDialog(p)),
+                            IconButton(icon: const Icon(Icons.remove_circle_outline, color: Colors.orange, size: 28), onPressed: () => _showDeductCashDialog(player)),
                           ]),
                         ),
                       );

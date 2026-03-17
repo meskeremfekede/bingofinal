@@ -177,7 +177,7 @@ class GameCard extends StatelessWidget {
         ),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 8.0),
-          child: Text('$playerCount Players • ID: ${game.id.substring(0,5)}', style: const TextStyle(color: Colors.white38, fontSize: 12)),
+          child: Text('$playerCount Players • ID: ${game.id.length >= 5 ? game.id.substring(0,5) : game.id}', style: const TextStyle(color: Colors.white38, fontSize: 12)),
         ),
         trailing: IconButton(
           icon: const Icon(Icons.delete_outline, color: Colors.white10),

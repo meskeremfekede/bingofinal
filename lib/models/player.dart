@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Player {
@@ -16,16 +17,27 @@ class Player {
   });
 
   factory Player.fromFirestore(DocumentSnapshot doc) {
-    Map<String, dynamic> data = doc.data()! as Map<String, dynamic>;
-    return Player(
-      id: doc.id,
-      name: data['name'] ?? '',
-      phoneNumber: data['phoneNumber'] ?? '',
-      // Handle the case where joinDate might not exist in the document
-      joinDate: data.containsKey('joinDate') && data['joinDate'] is Timestamp 
-                ? (data['joinDate'] as Timestamp).toDate() 
-                : null,
-      balance: (data['balance'] as num?)?.toDouble() ?? 0.0, // Safely handle balance
-    );
+    try {
+      Map<String, dynamic> data = doc.data() as Map<String, dynamic>;
+      return Player(
+        id: doc.id ?? '',
+        name: (data['name'] as String?)?.trim() ?? '',
+        phoneNumber: (data['phoneNumber'] as String?)?.trim() ?? '',
+        // Handle the case where joinDate might not exist in the document
+        joinDate: data.containsKey('joinDate') && data['joinDate'] is Timestamp 
+                  ? (data['joinDate'] as Timestamp).toDate() 
+                  : null,
+        balance: (data['balance'] as num?)?.toDouble() ?? 0.0, // Safely handle balance
+      );
+    } catch (e) {
+      debugPrint('📋 PLAYER MODEL: Error parsing player ${doc.id}: $e');
+      // Return a safe fallback player
+      return Player(
+        id: doc.id ?? '',
+        name: 'Unknown Player',
+        phoneNumber: '',
+        balance: 0.0,
+      );
+    }
   }
 }

@@ -205,7 +205,7 @@ class _GameStatusCheckerState extends State<GameStatusChecker> {
                             ),
                             if (game['createdAt'] != null)
                               Text(
-                                'Created: ${game['createdAt'].toString().substring(0, 19)}',
+                                'Created: ${game['createdAt'].toString().length >= 19 ? game['createdAt'].toString().substring(0, 19) : game['createdAt'].toString()}',
                                 style: const TextStyle(color: Colors.white70, fontSize: 12),
                               ),
                             const SizedBox(height: 8),

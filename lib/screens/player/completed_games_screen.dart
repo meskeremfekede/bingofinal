@@ -94,7 +94,7 @@ class CompletedGamesScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(game['gameName'] ?? 'Bingo Match', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18)),
-                              Text('${createdAt.day}/${createdAt.month}/${createdAt.year} • Match ID: ${docId.substring(0,5)}', style: const TextStyle(color: Colors.white38, fontSize: 11)),
+                              Text('${createdAt.day}/${createdAt.month}/${createdAt.year} • Match ID: ${docId.length >= 5 ? docId.substring(0,5) : docId}', style: const TextStyle(color: Colors.white38, fontSize: 11)),
                             ],
                           ),
                           IconButton(
